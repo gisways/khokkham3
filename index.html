@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบตรวจสอบการลงทะเบียนสำรวจรังวัด กจน.1/1</title>
+    
+    <!-- CSS Leaflet.js สำหรับ OpenStreetMap -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        * { box-sizing: border-box; font-family: 'Tohoma', 'Segoe UI', sans-serif; }
+        body { background-color: #f4f7f6; margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; background: #ffffff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; text-align: center; margin-bottom: 20px; }
+        
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #34495e; }
+        input[type="text"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; }
+        
+        button { width: 100%; padding: 12px; background-color: #27ae60; color: white; border: none; border-radius: 6px; font-size: 18px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        button:hover { background-color: #219150; }
+        
+        #result-box { margin-top: 20px; padding: 15px; border-radius: 6px; display: none; }
+        .success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        
+        #map-container { margin-top: 20px; display: none; }
+        #map { height: 450px; width: 100%; border-radius: 8px; border: 1px solid #ddd; }
+        .loading { text-align: center; display: none; color: #7f8c8d; font-weight: bold; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h3 style="text-align: center;">ระบบตรวจสอบการลงทะเบียนสำรวจรังวัด กจน.1/1</h3>
+	<h3 style="text-align: center;">แปลงที่ดินชานคลอง นิคมสหกรณ์โคกขาม</h3>
+    
+    <form id="searchForm">
+        <div class="form-group">
+            <label for="firstName">ชื่อ:</label>
+            <input type="text" id="firstName" required placeholder="ไม่ต้องใส่คำนำหน้า เช่น สมชาย">
+        </div>
+        <div class="form-group">
+            <label for="lastName">นามสกุล:</label>
+            <input type="text" id="lastName" required placeholder="เช่น ใจดี">
+        </div>
+        <div class="form-group">
+            <label for="citizenId">เลขบัตรประจำตัวประชาชน (13 หลัก):</label>
+            <input type="text" id="citizenId" maxlength="13" required placeholder="ระบุเลข 13 หลักโดยไม่มีขีด (-)">
+        </div>
+        <button type="submit">ตรวจสอบข้อมูล</button>
+    </form>
+
+    <div id="loading" class="loading">กำลังค้นหาข้อมูล กรุณารอสักครู่...</div>
+    <div id="result-box"></div>
+
+    <div id="map-container">
+        <h3>ตำแหน่งแปลงที่ดินของคุณ</h3>
+        <div id="map"></div>
+    </div>
+</div>
+
+<!-- JS Leaflet.js -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    // **วาง Web App URL ที่ได้จาก Google Apps Script ที่นี่**
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbzZY0fZRg65_foY5sZ6Yy6rrw71LlbEF-xYJXPQzvtz_dtg7T5jrVKr3adUFDFAS8A/exec";
+
+    let map = null;
+    let markersLayer = new L.FeatureGroup();
+
+    document.getElementById('searchForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const firstName = document.getElementById('firstName').value.trim();
+        const lastName = document.getElementById('lastName').value.trim();
+        const citizenId = document.getElementById('citizenId').value.trim();
+        
+        const resultBox = document.getElementById('result-box');
+        const mapContainer = document.getElementById('map-container');
+        const loading = document.getElementById('loading');
+        
+        // ล้างค่าเดิม
+        resultBox.style.display = 'none';
+        mapContainer.style.display = 'none';
+        loading.style.display = 'block';
+
+        // ส่งข้อมูลไปค้นหาที่ Google Apps Script
+        fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+                first_name: firstName,
+                last_name: lastName,
+                citizen_id: citizenId
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            loading.style.display = 'none';
+            resultBox.style.display = 'block';
+
+            if (data.success) {
+                resultBox.className = 'result-box success';
+                resultBox.innerHTML = `<strong>พบข้อมูลการลงทะเบียน!</strong><br>คุณ ${firstName} ${lastName} ได้ลงทะเบียนเรียบร้อยแล้ว (พบแปลงที่ดินทั้งหมด ${data.count} แปลง)`;
+                
+                // แสดงแผนที่
+                mapContainer.style.display = 'block';
+                showMap(data.data);
+            } else {
+                resultBox.className = 'result-box error';
+                resultBox.innerHTML = `<strong>ไม่พบข้อมูล:</strong> ${data.message}`;
+            }
+        })
+        .catch(err => {
+            loading.style.display = 'none';
+            resultBox.style.display = 'block';
+            resultBox.className = 'result-box error';
+            resultBox.innerHTML = '<strong>เกิดข้อผิดพลาด:</strong> ไม่สามารถเชื่อมต่อกับระบบได้';
+        });
+    });
+
+	function showMap(landList) {
+        if (!map) {
+            // 1. แผนที่ถนน (OpenStreetMap)
+            const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap'
+            });
+
+            // 2. ภาพถ่ายดาวเทียมฟรี (Esri World Imagery)
+            const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 18,
+                attribution: 'Tiles © Esri'
+            });
+
+            // สร้างแผนที่โดยให้เริ่มแสดงภาพถ่ายดาวเทียมก่อน (หรือเปลี่ยนเป็น osmLayer ก็ได้)
+            map = L.map('map', {
+                center: [13.7563, 100.5017],
+                zoom: 6,
+                layers: [satelliteLayer] // แผนที่เริ่มต้น
+            });
+
+            // 3. สร้างปุ่มให้ผู้ใช้เลือกเปลี่ยนแผนที่ที่มุมขวาบน
+            const baseMaps = {
+                "ภาพถ่ายดาวเทียม": satelliteLayer,
+                "แผนที่ถนน (OSM)": osmLayer
+            };
+            L.control.layers(baseMaps).addTo(map);
+
+            markersLayer.addTo(map);
+        }
+
+        // ลบหมุดเก่าออกก่อน
+        markersLayer.clearLayers();
+
+        // ปักหมุดแปลงที่ดินใหม่ทุกจุด
+        landList.forEach(item => {
+            if (item.latitude && item.longitude) {
+                const marker = L.marker([item.latitude, item.longitude])
+                    .bindPopup(`<b>รหัสแปลงที่ดิน:</b> ${item.parcel_code}<br><b>พิกัด:</b> ${item.latitude}, ${item.longitude}`);
+                markersLayer.addLayer(marker);
+            }
+        });
+
+        // ซูมแผนที่ให้ครอบคลุมหมุดทั้งหมดพอดี
+        if (markersLayer.getLayers().length > 0) {
+            map.fitBounds(markersLayer.getBounds().pad(0.2));
+        }
+
+        setTimeout(() => { map.invalidateSize(); }, 300);
+    }
+</script>
+
+</body>
+</html>
