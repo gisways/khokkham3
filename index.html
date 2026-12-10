@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบตรวจสอบการลงทะเบียนสำรวจรังวัด กจน.1/1</title>
+    <title>ระบบตรวจสอบการลงทะเบียนและตำแหน่งแปลงที่ดิน</title>
     
     <!-- CSS Leaflet.js สำหรับ OpenStreetMap -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -33,8 +33,7 @@
 <body>
 
 <div class="container">
-    <h3 style="text-align: center;">ระบบตรวจสอบการลงทะเบียนสำรวจรังวัด กจน.1/1</h3>
-	<h3 style="text-align: center;">แปลงที่ดินชานคลอง นิคมสหกรณ์โคกขาม</h3>
+    <h2>ระบบตรวจสอบการลงทะเบียนสมาชิกและแปลงที่ดิน</h2>
     
     <form id="searchForm">
         <div class="form-group">
@@ -66,7 +65,7 @@
 
 <script>
     // **วาง Web App URL ที่ได้จาก Google Apps Script ที่นี่**
-    const GAS_URL = "https://script.google.com/macros/s/AKfycbzZY0fZRg65_foY5sZ6Yy6rrw71LlbEF-xYJXPQzvtz_dtg7T5jrVKr3adUFDFAS8A/exec";
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbyHiO1fNxMTLt3z5G0tmsS5DxSt7JslxufOwMdFbIfJxLMhf7RmOk27-G6t4Iv82kob6A/exec";
 
     let map = null;
     let markersLayer = new L.FeatureGroup();
@@ -121,7 +120,7 @@
         });
     });
 
-	function showMap(landList) {
+    function showMap(landList) {
         if (!map) {
             // 1. แผนที่ถนน (OpenStreetMap)
             const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
